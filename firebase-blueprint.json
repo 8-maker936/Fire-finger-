@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "PilotProfile": {
+      "title": "PilotProfile",
+      "description": "Authenticated pilot profile storing Voidbreaker hangar progression, unlocked ships, records, and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Pilot callsign (1 to 24 characters)."
+        },
+        "credits": {
+          "type": "integer",
+          "description": "Available Salvage Credits for hangar upgrades and ship unlocks."
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Best single-run score achieved."
+        },
+        "bestWave": {
+          "type": "integer",
+          "description": "Highest wave reached."
+        },
+        "totalKills": {
+          "type": "integer",
+          "description": "Lifetime hostile ships destroyed."
+        },
+        "runsCompleted": {
+          "type": "integer",
+          "description": "Total completed or ended combat sorties."
+        },
+        "selectedShipId": {
+          "type": "string",
+          "description": "Active starfighter identifier.",
+          "enum": ["valkyrie", "phantom", "titan"]
+        },
+        "unlockedShips": {
+          "type": "array",
+          "description": "List of unlocked starfighter identifiers."
+        },
+        "hullLevel": {
+          "type": "integer",
+          "description": "Permanent hull armor upgrade level (0-10)."
+        },
+        "weaponsLevel": {
+          "type": "integer",
+          "description": "Permanent weapon core upgrade level (0-10)."
+        },
+        "thrustersLevel": {
+          "type": "integer",
+          "description": "Permanent thruster agility upgrade level (0-10)."
+        },
+        "magnetLevel": {
+          "type": "integer",
+          "description": "Permanent shard magnet radius upgrade level (0-10)."
+        },
+        "salvageLevel": {
+          "type": "integer",
+          "description": "Permanent credit salvage bonus upgrade level (0-10)."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Synthesized combat audio toggle."
+        },
+        "hapticsEnabled": {
+          "type": "boolean",
+          "description": "Tactile haptic feedback toggle."
+        },
+        "screenShakeEnabled": {
+          "type": "boolean",
+          "description": "Camera impact shake toggle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "credits",
+        "highScore",
+        "bestWave",
+        "totalKills",
+        "runsCompleted",
+        "selectedShipId",
+        "unlockedShips",
+        "hullLevel",
+        "weaponsLevel",
+        "thrustersLevel",
+        "magnetLevel",
+        "salvageLevel",
+        "soundEnabled",
+        "hapticsEnabled",
+        "screenShakeEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MissionRun": {
+      "title": "MissionRun",
+      "description": "Immutable combat sortie log recorded when a Voidbreaker run finishes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "shipId": {
+          "type": "string",
+          "description": "Starfighter used during the sortie.",
+          "enum": ["valkyrie", "phantom", "titan"]
+        },
+        "sectorId": {
+          "type": "string",
+          "description": "Sector difficulty identifier.",
+          "enum": ["outer_rim", "nebula_rift", "singularity_core"]
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final mission score."
+        },
+        "waveReached": {
+          "type": "integer",
+          "description": "Highest wave reached in this run."
+        },
+        "kills": {
+          "type": "integer",
+          "description": "Hostiles destroyed during this run."
+        },
+        "creditsEarned": {
+          "type": "integer",
+          "description": "Salvage Credits earned in this run."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Combat sortie duration in seconds."
+        },
+        "victory": {
+          "type": "boolean",
+          "description": "Whether the pilot cleared the sector boss finale."
+        },
+        "weaponsSummary": {
+          "type": "string",
+          "description": "Summary of active weapons and levels at sortie end."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the run was recorded (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "shipId",
+        "sectorId",
+        "score",
+        "waveReached",
+        "kills",
+        "creditsEarned",
+        "durationSeconds",
+        "victory",
+        "weaponsSummary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PilotProfile" },
+      "description": "User-owned pilot profile and hangar progression."
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": { "$ref": "#/entities/MissionRun" },
+      "description": "User-owned combat sortie history records."
+    }
+  }
+}

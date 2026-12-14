@@ -1,0 +1,6 @@
+{
+  "name": "Voidbreaker",
+  "description": "High-intensity sci-fi action roguelite arena shooter with modular weapons, boss encounters, hangar upgrades, and cloud-synced pilot records.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

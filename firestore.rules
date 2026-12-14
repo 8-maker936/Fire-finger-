@@ -1,0 +1,164 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidShipId(shipId) {
+      return shipId in ['valkyrie', 'phantom', 'titan'];
+    }
+
+    function isValidSectorId(sectorId) {
+      return sectorId in ['outer_rim', 'nebula_rift', 'singularity_core'];
+    }
+
+    function isValidPilotProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.callsign is string &&
+             data.callsign.size() >= 1 &&
+             data.callsign.size() <= 24 &&
+             data.credits is int &&
+             data.credits >= 0 &&
+             data.credits <= 1000000000 &&
+             data.highScore is int &&
+             data.highScore >= 0 &&
+             data.highScore <= 1000000000 &&
+             data.bestWave is int &&
+             data.bestWave >= 0 &&
+             data.bestWave <= 10000 &&
+             data.totalKills is int &&
+             data.totalKills >= 0 &&
+             data.totalKills <= 1000000000 &&
+             data.runsCompleted is int &&
+             data.runsCompleted >= 0 &&
+             data.runsCompleted <= 1000000 &&
+             isValidShipId(data.selectedShipId) &&
+             data.unlockedShips is list &&
+             data.unlockedShips.size() >= 1 &&
+             data.unlockedShips.size() <= 10 &&
+             data.unlockedShips[0] is string &&
+             data.hullLevel is int && data.hullLevel >= 0 && data.hullLevel <= 10 &&
+             data.weaponsLevel is int && data.weaponsLevel >= 0 && data.weaponsLevel <= 10 &&
+             data.thrustersLevel is int && data.thrustersLevel >= 0 && data.thrustersLevel <= 10 &&
+             data.magnetLevel is int && data.magnetLevel >= 0 && data.magnetLevel <= 10 &&
+             data.salvageLevel is int && data.salvageLevel >= 0 && data.salvageLevel <= 10 &&
+             data.soundEnabled is bool &&
+             data.hapticsEnabled is bool &&
+             data.screenShakeEnabled is bool;
+    }
+
+    function isValidMissionRun(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidShipId(data.shipId) &&
+             isValidSectorId(data.sectorId) &&
+             data.score is int && data.score >= 0 && data.score <= 1000000000 &&
+             data.waveReached is int && data.waveReached >= 1 && data.waveReached <= 10000 &&
+             data.kills is int && data.kills >= 0 && data.kills <= 100000000 &&
+             data.creditsEarned is int && data.creditsEarned >= 0 && data.creditsEarned <= 100000000 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             data.victory is bool &&
+             data.weaponsSummary is string && data.weaponsSummary.size() <= 160;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'callsign', 'credits', 'highScore', 'bestWave',
+                         'totalKills', 'runsCompleted', 'selectedShipId', 'unlockedShips',
+                         'hullLevel', 'weaponsLevel', 'thrustersLevel', 'magnetLevel', 'salvageLevel',
+                         'soundEnabled', 'hapticsEnabled', 'screenShakeEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'callsign', 'credits', 'highScore', 'bestWave',
+                         'totalKills', 'runsCompleted', 'selectedShipId', 'unlockedShips',
+                         'hullLevel', 'weaponsLevel', 'thrustersLevel', 'magnetLevel', 'salvageLevel',
+                         'soundEnabled', 'hapticsEnabled', 'screenShakeEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidPilotProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       isValidPilotProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       (
+                         // Action: Record completed combat run
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'credits', 'highScore', 'bestWave', 'totalKills', 'runsCompleted', 'updatedAt'
+                         ]) ||
+                         // Action: Upgrade hangar module
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'credits', 'hullLevel', 'weaponsLevel', 'thrustersLevel', 'magnetLevel', 'salvageLevel', 'updatedAt'
+                         ]) ||
+                         // Action: Unlock or select starfighter
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'credits', 'selectedShipId', 'unlockedShips', 'updatedAt'
+                         ]) ||
+                         // Action: Update pilot callsign or audio/haptic preferences
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'callsign', 'soundEnabled', 'hapticsEnabled', 'screenShakeEnabled', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+      match /runs/{runId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(runId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(runId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'shipId', 'sectorId', 'score', 'waveReached',
+                           'kills', 'creditsEarned', 'durationSeconds', 'victory',
+                           'weaponsSummary', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'shipId', 'sectorId', 'score', 'waveReached',
+                           'kills', 'creditsEarned', 'durationSeconds', 'victory',
+                           'weaponsSummary', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         isValidMissionRun(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(runId);
+      }
+    }
+  }
+}
